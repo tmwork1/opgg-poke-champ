@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "OP.GG Pokemon Champions slug から、jpoke の日本語種族名へ変換する例外対応表。ここにない slug は OP.GG の日本語名をそのまま使用する。",
+  "description": "OP.GG Pokemon Champions slug から、jpoke の日本語種族名へ変換する例外対応表。ここにない slug は OP.GG の日本語名をそのまま使用する。複数の slug が同じ名前になる場合、選出ポケモン欄では採用率を合算する(同じチームに同時に入らないため)。skip の slug は種族ページを取得せず、スナップショットに種族エントリを作らない。",
   "pokemon": {
     "basculegion-male": "イダイトウ(オス)",
     "samurott-hisui": "ダイケンキ(ヒスイ)",
@@ -32,6 +32,21 @@
     "lycanroc": "ルガルガン(まひる)",
     "lycanroc-midnight": "ルガルガン(まよなか)",
     "tauros-paldean-combat": "ケンタロス(パルデア闘)",
-    "floette-eternal-flower": "フラエッテ(えいえん)"
+    "floette-eternal-flower": "フラエッテ(えいえん)",
+    "greninja-battle-bond": "ゲッコウガ",
+    "indeedee-male": "イエッサン(オス)",
+    "indeedee-female": "イエッサン(メス)",
+    "tatsugiri-curly": "シャリタツ(そった)",
+    "tatsugiri-droopy": "シャリタツ(たれた)",
+    "tatsugiri-stretchy": "シャリタツ(のびた)",
+    "toxtricity-amped": "ストリンダー(ハイ)",
+    "toxtricity-low-key": "ストリンダー(ロー)",
+    "maushold-family-of-three": "イッカネズミ",
+    "persian-alolan": "ペルシアン(アローラ)",
+    "squawkabilly-yellow-plumage": "イキリンコ(イエロー)",
+    "squawkabilly-green-plumage": "イキリンコ(グリーン)"
+  },
+  "skip": {
+    "greninja-battle-bond": "きずなへんげはゲーム上ゲッコウガの特性の一つにすぎないため、種族データは通常の greninja ページを使う。選出ポケモン欄では greninja と合算する。"
   }
 }

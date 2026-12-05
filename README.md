@@ -53,3 +53,4 @@ node scripts/fetch-usage.mjs --limit 3 --out x.json  # 動作確認
 `.github/workflows/fetch-usage.yml` が毎日 JST 4:00 に実行し、`main` へコミットする。1 種族でも取得に失敗した場合はスナップショットを書かずに失敗終了する(部分的なデータは残さない)。
 
 OP.GG に無い表記ゆれ(フォルム名など)は `config/opgg-champions-pokemon-map.json` に slug → 種族名で追記する。
+複数の slug が同じ種族名になる場合は、片方を同ファイルの `skip` に入れて種族エントリを1件にする(例: `greninja-battle-bond` は通常の `greninja` のデータを使う)。選出ポケモン欄では同名の採用率を合算する。同名の種族エントリが残っているとスナップショットを保存せずに失敗する。

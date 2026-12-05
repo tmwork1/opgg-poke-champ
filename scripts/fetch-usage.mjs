@@ -78,6 +78,18 @@ function label(card) { const match = card.match(/<span\b[^>]*class="[^"]*\btrunc
 function cardSlug(card) { const match = card.match(new RegExp(BASE.replaceAll('/', '\\/') + '\\/pokedex\\/([^"?#/]+)')); return match ? match[1] : null; }
 // 選出ポケモン欄の種族名もページ自身の種族名と同じ表記ゆれを持つため、カード内リンクの slug に nameMap を適用する。
 function entries(html, heading, nameMap) { return cards(section(html, heading)).map((card) => { const slug = cardSlug(card); return { ...rankRate(card), name: halfWidth((slug && nameMap.get(slug)) ?? label(card) ?? ''), ...(slug ? { slug } : {}) }; }).filter((entry) => entry.name); }
+// 複数の slug が同じ名前に変換される場合(例: greninja と greninja-battle-bond → ゲッコウガ)、選出ポケモン欄に同名が並ぶ。
+// 1チームに同じ種族は1体しか入らないので、採用率は単純に合算できる。合算後は採用率の降順で順位を振り直す。
+function mergeTeammates(list) {
+  const merged = new Map();
+  for (const entry of list) {
+    const found = merged.get(entry.name);
+    if (!found) { merged.set(entry.name, { ...entry }); continue; }
+    found.usageRate = found.usageRate === null || entry.usageRate === null ? null : Math.round((found.usageRate + entry.usageRate) * 10) / 10;
+  }
+  if (merged.size === list.length) return list;
+  return [...merged.values()].sort((a, b) => (b.usageRate ?? -1) - (a.usageRate ?? -1)).map((entry, index) => ({ ...entry, rank: index + 1 }));
+}
 function evEntries(html) {
   return cards(section(html, LABEL.evs)).map((card) => {
     const values = Object.fromEntries(EVS.map(([key, japanese]) => { const found = card.match(new RegExp('>' + japanese + '</span><span[^>]*>(\\d+)</span>')); return [key, found ? Number(found[1]) : null]; }));
@@ -86,7 +98,7 @@ function evEntries(html) {
 }
 function parse(html, nameMap) {
   const rendered = html.replace(/<!--.*?-->/gs, ' ');
-  return { updatedAt: text(rendered.match(/更新日\s*([^<]{1,80})/)?.[1] ?? '') || null, moves: entries(html, LABEL.moves, nameMap), items: entries(html, LABEL.items, nameMap), abilities: entries(html, LABEL.abilities, nameMap), natures: entries(html, LABEL.natures, nameMap), evs: evEntries(html), teammates: entries(html, LABEL.teammates, nameMap) };
+  return { updatedAt: text(rendered.match(/更新日\s*([^<]{1,80})/)?.[1] ?? '') || null, moves: entries(html, LABEL.moves, nameMap), items: entries(html, LABEL.items, nameMap), abilities: entries(html, LABEL.abilities, nameMap), natures: entries(html, LABEL.natures, nameMap), evs: evEntries(html), teammates: mergeTeammates(entries(html, LABEL.teammates, nameMap)) };
 }
 function name(html) { return text(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '').replace(/^#\d+\s*/, '') || null; }
 function slugs(html) { const re = new RegExp(BASE.replaceAll('/', '\\/') + '\\/pokedex\\/([^"?#/]+)', 'g'); return [...new Set([...html.matchAll(re)].map((match) => match[1]))]; }
@@ -118,12 +130,15 @@ function serialize(snapshot) {
 async function main() {
   const config = options(process.argv.slice(2));
   const startedAt = new Date();
+  const mapConfig = JSON.parse(await readFile(MAP, 'utf8'));
+  const nameMap = new Map(Object.entries(mapConfig.pokemon));
+  // skip の slug は種族ページを取得しない(別 slug のデータに集約する。理由は対応表に記載)。
+  const skip = new Set(Object.keys(mapConfig.skip ?? {}));
   const tier = await get(ORIGIN + BASE + '/tier');
   const season = currentSeason(tier);
   const rankings = tierRankings(tier);
-  const found = slugs(tier).filter((slug) => rankings.has(slug)).sort((a, b) => rankings.get(a) - rankings.get(b)).slice(0, config.limit);
+  const found = slugs(tier).filter((slug) => rankings.has(slug) && !skip.has(slug)).sort((a, b) => rankings.get(a) - rankings.get(b)).slice(0, config.limit);
   if (!found.length) throw new Error('No ranked Pokemon detail URLs found.');
-  const nameMap = new Map(Object.entries(JSON.parse(await readFile(MAP, 'utf8')).pokemon));
 
   console.log('Fetching ' + found.length + ' Pokemon (season ' + season.label + ')...');
   const pokemon = []; const failures = [];
@@ -144,6 +159,12 @@ async function main() {
     }
   }
   if (failures.length) throw new Error(failures.length + ' Pokemon failed; snapshot was not written. Failed slugs: ' + failures.join(', '));
+  // 同名の種族エントリが2件あると利用側で片方が上書きされる。対応表(skip)で片方を外すまで保存しない。
+  const seen = new Map();
+  for (const entry of pokemon) {
+    if (seen.has(entry.name)) throw new Error('Duplicate Pokemon name "' + entry.name + '" for ' + seen.get(entry.name) + ' and ' + entry.slug + '. Add one of them to skip in ' + MAP.pathname);
+    seen.set(entry.name, entry.slug);
+  }
 
   const fetchedAt = new Date().toISOString();
   const date = jstDate(startedAt);
