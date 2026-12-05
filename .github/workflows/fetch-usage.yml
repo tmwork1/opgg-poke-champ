@@ -1,0 +1,39 @@
+name: Fetch OP.GG usage
+
+# 毎日 OP.GG Pokemon Champions のシングル使用率を取得し、data/YYYY-MM-DD.json と data/latest.json を main へコミットする。
+on:
+  schedule:
+    # 19:00 UTC = JST 4:00(poke-guide の旧取得ジョブと同じ時刻)。ファイル名の日付は取得時の JST 日付。
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: fetch-usage
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch usage
+        run: node scripts/fetch-usage.mjs
+      - name: Commit and push
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "差分なし"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: OP.GG usage $(TZ=Asia/Tokyo date +%F)"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -1,0 +1,9 @@
+{
+  "name": "opgg-poke-champ",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "fetch": "node scripts/fetch-usage.mjs"
+  }
+}
