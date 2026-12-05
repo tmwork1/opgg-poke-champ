@@ -47,6 +47,10 @@ async function get(url) {
 }
 
 function text(html) { return html.replace(/<!--.*?-->/gs, '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim(); }
+// OP.GG は技名・持ち物名・種族名の英数字や記号を全角で表記する(「１０まんボルト」「ＤＤラリアット」「ポリゴンＺ」)。
+// 利用側のマスターデータ(jpoke 由来)は半角なので、name は全角英数記号(U+FF01–FF5E)と全角スペースを半角へ揃える。
+// カタカナは対象外(半角カナにはしない)。sourceName は OP.GG の表記そのままを残す。
+function halfWidth(value) { return value.replace(/[！-～]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0)).replace(/　/g, ' '); }
 function section(html, label) {
   const start = html.indexOf('>' + label + '</div>');
   if (start < 0) return '';
@@ -73,7 +77,7 @@ function label(card) { const match = card.match(/<span\b[^>]*class="[^"]*\btrunc
 // 選出ポケモン(teammates)カードは対象の /pokedex/<slug> へのリンクを持つ。moves/items等のカードは持たないため slug は null になる。
 function cardSlug(card) { const match = card.match(new RegExp(BASE.replaceAll('/', '\\/') + '\\/pokedex\\/([^"?#/]+)')); return match ? match[1] : null; }
 // 選出ポケモン欄の種族名もページ自身の種族名と同じ表記ゆれを持つため、カード内リンクの slug に nameMap を適用する。
-function entries(html, heading, nameMap) { return cards(section(html, heading)).map((card) => { const slug = cardSlug(card); return { ...rankRate(card), name: (slug && nameMap.get(slug)) ?? label(card), ...(slug ? { slug } : {}) }; }).filter((entry) => entry.name); }
+function entries(html, heading, nameMap) { return cards(section(html, heading)).map((card) => { const slug = cardSlug(card); return { ...rankRate(card), name: halfWidth((slug && nameMap.get(slug)) ?? label(card) ?? ''), ...(slug ? { slug } : {}) }; }).filter((entry) => entry.name); }
 function evEntries(html) {
   return cards(section(html, LABEL.evs)).map((card) => {
     const values = Object.fromEntries(EVS.map(([key, japanese]) => { const found = card.match(new RegExp('>' + japanese + '</span><span[^>]*>(\\d+)</span>')); return [key, found ? Number(found[1]) : null]; }));
@@ -132,7 +136,7 @@ async function main() {
       if (!sourceName) throw new Error('Pokemon name was not found in the page.');
       const single = parse(html, nameMap);
       if (!single.moves.length) throw new Error('No move usage was parsed (OP.GG markup may have changed).');
-      pokemon.push({ slug, name: nameMap.get(slug) ?? sourceName, sourceName, rank: rankings.get(slug), single });
+      pokemon.push({ slug, name: halfWidth(nameMap.get(slug) ?? sourceName), sourceName, rank: rankings.get(slug), single });
       console.log(progress);
     } catch (error) {
       failures.push(slug);

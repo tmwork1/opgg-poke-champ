@@ -22,7 +22,7 @@ OP.GG Pokemon Champions のシングルバトル使用率を毎日取得し、�
   "pokemon": [
     {
       "slug": "primarina",
-      "name": "アシレーヌ",        // config/opgg-champions-pokemon-map.json で正規化した種族名
+      "name": "アシレーヌ",        // config/opgg-champions-pokemon-map.json で正規化し、英数記号を半角にした種族名
       "sourceName": "アシレーヌ",  // OP.GG の表記そのまま
       "rank": 1,                   // tier ページの使用率順位
       "single": {
@@ -38,6 +38,8 @@ OP.GG Pokemon Champions のシングルバトル使用率を毎日取得し、�
   ]
 }
 ```
+
+各 `name`(種族名・技名・持ち物名など)は全角英数記号を半角に揃える(「１０まんボルト」→「10まんボルト」、カタカナはそのまま)。`sourceName` は OP.GG の表記そのまま。
 
 `usageRate` は %。OP.GG は 0.05% 未満を `0` と表示するため `0` は実測値、取得できなかった場合のみ `null`。
 
